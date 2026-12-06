@@ -1,7 +1,7 @@
 # Lenticular print output
 
-**Status:** approved design, not yet implemented
-**Date:** 2026-07-30
+**Status:** approved design. Steps 1 and 2 (pitch math, pitch-test page) implemented 2026-12-03; interlacing not yet
+**Date:** 2026-07-30, revised 2026-12-03 for full-sheet posters off the roll
 
 ## Purpose
 
@@ -22,9 +22,9 @@ Nick's own equipment. These are constraints, not preferences.
 | | |
 |---|---|
 | Printer | Canon imagePROGRAF TC-21, **2400 dpi horizontal × 1200 dpi vertical**, 4-ink CMYK pigment |
-| Feed | Letter cut sheet in the tray (tray accepts 8.3″–12″ wide; photo paper ~10 sheets) |
+| Feed | 24″ roll (the poster path PosterMaker already uses), or cut sheet in the tray (8.3″–12″ wide) |
 | Unprintable border | 5 mm on all sides, no borderless mode — already encoded as `PRINTABLE_INSET_IN` |
-| Lens sheets | OWLHAUS transparent adhesive-back, 17.12 × 13.18 in, 0.6 mm, 5 per pack |
+| Lens sheets | OWLHAUS transparent adhesive-back, 0.6 mm, 5 per pack. Listed as 17.12 × 13.18 in; Nick measures **44 × 34 cm (17.32 × 13.39 in)**. On hand since 2026-12: the 100 LPI pack |
 | | ASIN B0BY2JF23B — **50 LPI** · ASIN B0CPYHNRGW — **100 LPI** |
 
 The horizontal axis carries 2× the vertical resolution. Lenticules must run
@@ -55,7 +55,31 @@ on adjacent frames bleeds into one another and the effect muddies. The 2 × 6 px
 option exists because a two-image flip with 6 px of separation is the most
 forgiving configuration available and is therefore the right first physical test.
 
-### Cutting the lens sheets
+### Full-sheet posters (added 2026-12-03)
+
+The TC-21 takes a 24″ roll, so a whole lens sheet can be one poster instead of
+two Letter pieces. This is now the main format; Letter stays as the cheap test
+format.
+
+| | |
+|---|---|
+| Art area | **17.0 × 13.0 in** (43.2 × 33.0 cm), inside the 17.32 × 13.39 in sheet. 17.0 in is 1,700 lenses at 100 LPI and 850 at 50, so both edges fall on lens edges. |
+| Pixels | 20,400 × 15,600 at 1200 ppi, about 1 GB uncompressed. The band-streaming interlacer below keeps memory flat. |
+| Print and trim | Printed on 24″ roll paper with crop marks. The lens is laminated over the art, then the paper is trimmed to the lens. Unlike the other poster types, trimming is part of the process here. |
+| Yield | One poster per sheet, five per pack. |
+
+Full sheets raise the stakes on two numbers. Pitch drift scales with width: a
+99.7 LPI lens is 61 px out of register at the far edge of a 17 in print if the
+pitch is rounded (28 px on Letter), so the measured pitch is mandatory rather than
+recommended. And the lens has to go on square: a slight angle across 13 in shows
+as diagonal banding, so the print carries crop marks and a straight edge to align
+against.
+
+Suggested use of a pack: cut the first sheet into two Letter pieces plus the
+strip, use them for the first 2-frame and 4-frame flip tests, and keep the other
+four sheets whole for full-size posters.
+
+### Cutting the lens sheets (Letter format)
 
 Each 17.12 × 13.18 in sheet yields **two Letter-size lenses**, packed 2-across ×
 1-down (2 × 8.5 = 17.0 ≤ 17.12; 11 ≤ 13.18). Ten lenses per pack. The offcut is a
@@ -92,8 +116,28 @@ Error stays bounded at ±0.5 px across the whole sheet instead of accumulating.
 
 `truePitchLpi` comes from a printed pitch test: a ladder of patches interlaced at
 pitches spanning nominal ±1.0 LPI in 0.1 steps, each labelled. Printed on plain
-paper, viewed through the offcut strip, the patch that appears uniform rather than
+paper and viewed through a lens sheet, the patch that appears uniform rather than
 banded gives the true pitch. It is measured once per pack and reused.
+
+As built (`npm run lenticular:pitch-test`): 21 rows of 2-frame black/white
+stripes, each 15.7 in long. Length matters: a row off by d LPI shows a band every
+1/d in, so a 0.1 LPI miss is one band per 10 in and short patches cannot show it.
+The page is 17.0 × 12.87 in, small enough that an **uncut** sheet lies over the
+whole ladder, so the test uses no lens material and needs no offcut. `--portrait`
+makes a 13 in wide page for sheets whose ridges run along the long side. The
+page carries a 10 in ruler: the test has to be printed exactly the way the poster
+will be, because any scaling in the print path shifts the measured pitch. A
+second run with `--nominal <best> --span 0.2 --step 0.02` refines the reading.
+`--letter` makes an 8.0 × 9.75 in page for a US Letter cut sheet, printed
+portrait so the stripes run along the feed: 15 rows from 99.3 to 100.7 LPI, each
+6.8 in long, and a 6 in ruler. A 0.1 LPI miss shows as a dark-to-light ramp
+across the row rather than a full band. That is enough to read to 0.1 LPI, and
+the rows are about as wide as a Letter poster, so a row that reads even means
+the poster will too. Fine steps below 0.1 LPI need the full-sheet page.
+
+Measured 2026-12-03: Nick's 44 × 34 cm "100 LPI" sheets read **100.0 LPI** on the
+Letter page (TC-20/21, 1200 ppi, viewed from arm's length). Resolution of that
+reading is about ±0.05 LPI.
 
 ## Modes
 
@@ -206,10 +250,18 @@ Warnings, surfaced in the existing quality panel:
 
 ## Sequencing
 
-1. `pitch.ts` and its tests.
-2. Pitch-test page generator.
+1. `pitch.ts` and its tests. **Done 2026-12-03** (`npm test`).
+2. Pitch-test page generator. **Done 2026-12-03** (`npm run lenticular:pitch-test`).
 3. *Print the pitch test and measure.* — physical step, blocks nothing before it.
-4. Flip mode end to end, 2 frames × 6 px on the 100 LPI sheet.
+   **Done 2026-12-03**: 100.0 LPI on the Letter page.
+4. Flip mode end to end, 2 frames × 6 px on the 100 LPI sheet. **Partly done
+   2026-12-03**: `interlace.ts` (tests in `interlace.test.ts`), `sharp-adapter.ts`
+   and `npm run lenticular:flip`, which interlaces two image files (or a built-in
+   A/B test) into a 1200 dpi LZW TIFF, 7.8 × 9.6 in by default for a Letter page.
+   The built-in test was read back column by column: 0 of 8400 columns off the
+   100.0 LPI map, 6 px runs throughout. Not built yet: `frames.ts`,
+   `render-frames.ts`, `quality.ts`, project data and
+   `npm run lenticular -- <projectId>`. Not yet printed under a lens.
 5. Depth mode, 8 frames × 3 px on the 50 LPI sheet.
 
 Step 3 is deliberately early: it is a plain-paper print that validates the optical
@@ -220,5 +272,4 @@ assumptions before any interlacing code exists.
 - Depth-map displacement from a single image. Needs a depth model and inpainting;
   the layered approach delivers depth without either.
 - Retrofitting lenticular output onto existing `art` or `document` projects.
-- Roll-fed lenticular. The sheets are 17.12 in and the tray path is sufficient.
 - Automated pitch detection from a scan. Measuring by eye takes under a minute.

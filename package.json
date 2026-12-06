@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'lib/**/*.test.ts'",
+    "lenticular:pitch-test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lenticular-pitch-test.ts",
+    "lenticular:flip": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lenticular-flip.ts",
+    "lenticular:3d": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/lenticular-3d.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^3.0.170",
@@ -34,6 +38,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.2.4",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

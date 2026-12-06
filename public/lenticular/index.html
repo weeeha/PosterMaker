@@ -1,0 +1,813 @@
+<meta charset="utf-8">
+<title>Lenticular Tilt Bench</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a one-screen bench. The print stands on a green cutting mat on the left;
+   the spec panel sits on the right and stacks under the stage on phones. */
+:root {
+  --bg: #E7ECE8;
+  --surface: #F6F8F6;
+  --fg: #1B2420;
+  --muted: #53605A;
+  --line: #C9D3CC;
+  --accent: #B81D5E;          /* process magenta */
+  --accent-ink: #FFF5F9;
+  --accent-soft: #F6DCE7;
+  --focus: #1F64C8;
+  /* the stage is a picture of a cutting mat: same in both themes */
+  --stage: #24493A;
+  --stage-ink: #EDF5F0;
+  --stage-ink-2: #B9D3C4;
+  --stage-chip: #183428;
+  --stage-accent: #F2659F;    /* the accent's light step: 3.6:1 on --stage, where #B81D5E is 1.6:1 */
+  --mat: #2B5643;
+  --mat-half: #3E6D58;
+  --mat-inch: #5F907A;
+  --mat-five: #9CC6AE;
+  --mat-num: #B4D6C2;
+  --mat-shadow: #08140E;
+  --sheet-edge: #D6E2DA;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111714; --surface: #18201C; --fg: #E2E9E5; --muted: #9BA8A1; --line: #2B3530;
+    --accent: #F2659F; --accent-ink: #2B0715; --accent-soft: #3A1726; --focus: #79AEF2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111714; --surface: #18201C; --fg: #E2E9E5; --muted: #9BA8A1; --line: #2B3530;
+  --accent: #F2659F; --accent-ink: #2B0715; --accent-soft: #3A1726; --focus: #79AEF2;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+::selection { background: var(--accent-soft); color: var(--fg); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 352px; height: 100%; }
+
+.stage { position: relative; min-width: 0; background: var(--stage); overflow: hidden; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.view { position: relative; min-height: 0; }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage canvas:focus-visible { outline: 2px solid var(--stage-ink); outline-offset: -4px; }
+.stage-note {
+  position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); top: calc(16px + env(safe-area-inset-top, 0px));
+  max-width: 40ch; margin: 0; color: var(--stage-ink-2); font-size: 13px;
+}
+.readout {
+  position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: 16px;
+  display: flex; gap: var(--s2); flex-wrap: wrap; margin: 0;
+}
+.readout span {
+  display: inline-flex; gap: var(--s2); align-items: baseline;
+  padding: 6px 10px; border-radius: var(--r); background: var(--stage-chip); color: var(--stage-ink-2); font-size: 13px;
+}
+.readout b { color: var(--stage-ink); font-family: var(--font-data); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.panel {
+  overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line);
+  padding-block: var(--s5) var(--s6);
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: var(--s5);
+}
+h1 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+.lede { margin: var(--s2) 0 0; color: var(--muted); max-width: 46ch; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--s3); }
+legend { padding: 0; margin-bottom: var(--s3); font-family: var(--font-display); font-weight: 600; font-size: 16px; }
+.group + .group { border-top: 1px solid var(--line); padding-top: var(--s5); }
+
+/* Filmstrip: one row of A/B tiles under the print, on the fixed stage colours */
+.strip {
+  display: flex; flex-direction: column; gap: var(--s1);
+  padding-block: var(--s2) var(--s3);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  border-top: 1px solid var(--stage-chip);
+}
+.strip-head { display: flex; align-items: center; gap: var(--s3); margin: 0; padding-inline: 40px; }
+.strip-name { flex: 1; color: var(--stage-ink); font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Picture style: two native radios, Illustrated or Realistic, on the fixed stage colours */
+.grp { display: inline-grid; grid-template-columns: auto auto; flex: none; border: 1px solid var(--mat-inch); border-radius: var(--r); overflow: hidden; }
+.grp:has(input:focus-visible) { outline: 2px solid var(--stage-ink); outline-offset: 2px; }
+/* unslop-waive MOT-6 · native radio kept for keyboard and screen readers; its label is the visible half of the switch · not a reveal */
+.grp input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.grp label {
+  display: grid; place-items: center; min-height: 28px; padding: 0 var(--s3); cursor: pointer;
+  color: var(--stage-ink-2); font-size: 13px; font-weight: 500; transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.grp label + input + label { border-left: 1px solid var(--mat-inch); }
+.grp input:checked + label { background: var(--stage-ink); color: var(--stage); }
+.strip-count { flex: none; color: var(--stage-ink-2); font-family: var(--font-data); font-size: 13px; font-variant-numeric: tabular-nums; }
+.strip-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 32px; gap: var(--s2); align-items: center; }
+.strip-nav {
+  display: grid; place-items: center; width: 32px; height: 64px; padding: 0; margin: 0;
+  border: 0; border-radius: var(--r); background: var(--stage-chip); color: var(--stage-ink); cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+.strip-nav:hover { background: var(--mat); }
+.strip-nav:focus-visible { outline: 2px solid var(--stage-ink); outline-offset: 2px; }
+.strip-nav svg { width: 16px; height: 16px; }
+.tiles {
+  position: relative; display: flex; flex-direction: row; gap: var(--s3); margin: 0; padding: var(--s2); border: 0; min-width: 0;
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--s2); scrollbar-width: thin; scrollbar-color: var(--mat-inch) transparent;
+}
+.tile { position: relative; flex: none; width: 64px; height: 64px; scroll-snap-align: center; }
+/* unslop-waive MOT-6 · each filmstrip tile is a native radio so arrow keys step through the sets; the visible thumbnail is its label · not a reveal */
+.tile input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.tile label {
+  position: relative; display: block; width: 100%; height: 100%; border-radius: var(--r); overflow: hidden; cursor: pointer;
+  background: var(--stage-chip); transition: box-shadow 120ms ease-out;
+}
+.tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* unslop-waive EFF-9 · a straight corner-to-corner cut, not a blob standing in for a cut-out · each tile shows picture A and picture B of the flip side by side on one diagonal */
+.tile img + img { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.tile input:checked + label { box-shadow: 0 0 0 2px var(--stage), 0 0 0 4px var(--stage-accent); }
+.tile input:focus-visible + label { outline: 2px solid var(--stage-ink); outline-offset: 6px; }
+.tile input:disabled, .tile input:disabled + label { cursor: not-allowed; }
+.tile .own { display: grid; place-items: center; border: 1px dashed var(--stage-ink-2); background: transparent; color: var(--stage-ink-2); font-size: 12px; }
+.tile .own:has(img) { border: 0; }
+/* unslop-waive EFF-9 · inset(50%) hides the text box entirely, no visible shape · screen-reader name for each filmstrip tile */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+.upload { display: flex; flex-direction: column; gap: var(--s2); }
+.upload input[type="file"] { font: inherit; font-size: 13px; color: var(--muted); max-width: 100%; }
+.hint { margin: 0; color: var(--muted); font-size: 13px; }
+.msg { margin: 0; font-size: 13px; color: var(--accent); }
+
+/* unslop-waive LAY-4 · three options of one segmented control, not cards · the effect picker has exactly flip, morph, zoom */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+/* unslop-waive MOT-6 · native radio kept for keyboard and screen readers; its label is the visible segment · not a reveal */
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.seg label { text-align: center; padding: 8px 4px; cursor: pointer; border-left: 1px solid var(--line); font-weight: 500; transition: background-color 120ms ease-out, color 120ms ease-out; }
+.seg label:first-of-type { border-left: 0; }
+.seg input:checked + label { background: var(--accent); color: var(--accent-ink); }
+.seg input:focus-visible + label { outline: 2px solid var(--focus); outline-offset: -3px; }
+.seg input:disabled + label { color: var(--muted); cursor: not-allowed; }
+/* a 3D or motion set brings its own frames: the switch shrinks to its one honest mode */
+.seg.one { grid-template-columns: 1fr; }
+
+.math { margin: 0; font-family: var(--font-data); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.row { display: grid; grid-template-columns: 1fr auto; gap: var(--s1) var(--s3); align-items: baseline; }
+.row label { font-weight: 500; }
+.row output { font-family: var(--font-data); font-variant-numeric: tabular-nums; color: var(--fg); }
+.row input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 2px 0 0; height: 24px; }
+.row .hint { grid-column: 1 / -1; }
+
+.actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.btn {
+  font: inherit; font-weight: 500; padding: 8px 14px; min-height: 36px; border-radius: var(--r);
+  border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+.btn:hover { border-color: var(--muted); }
+.btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.check { display: flex; gap: var(--s2); align-items: center; font-weight: 500; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+
+.cmd { display: flex; flex-direction: column; gap: var(--s2); }
+.cmd pre {
+  margin: 0; padding: var(--s3); border-radius: var(--r); background: var(--bg); border: 1px solid var(--line);
+  font-family: var(--font-data); font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; overflow-x: auto;
+}
+
+@media (max-width: 760px) {
+  html, body { height: auto; }
+  .app { grid-template-columns: 1fr; height: auto; }
+  .stage { height: 62dvh; min-height: 360px; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); overflow: visible; }
+  .strip-head { padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile label, .strip-nav, .seg label, .grp label, .btn { transition: none; }
+}
+</style>
+
+<div class="app">
+  <section class="stage" id="stage" aria-label="3D preview of the print">
+    <div class="view" id="viewBox">
+      <canvas id="view" tabindex="0" aria-label="The print in 3D. Drag it, or press the left and right arrow keys, to tilt it."></canvas>
+      <p class="stage-note" id="stageNote">Loading the 3D view…</p>
+      <p class="readout" aria-live="polite">
+        <span>Tilt <b id="roTilt">−14°</b></span>
+        <span>Centre shows <b id="roFrame">A</b></span>
+      </p>
+    </div>
+    <div class="strip">
+      <div class="strip-head">
+        <div class="grp" role="radiogroup" aria-label="Picture style">
+          <input type="radio" name="group" id="grp-drawn" value="drawn" checked><label for="grp-drawn">Illustrated</label>
+          <input type="radio" name="group" id="grp-real" value="real"><label for="grp-real">Realistic</label>
+        </div>
+        <span class="strip-name" id="setName"></span><span class="strip-count" id="setCount"></span>
+      </div>
+      <div class="strip-row">
+        <button type="button" class="strip-nav" id="prevSet" aria-label="Previous pictures"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <fieldset class="tiles" id="sets"><legend class="sr-only">Pictures</legend></fieldset>
+        <button type="button" class="strip-nav" id="nextSet" aria-label="Next pictures"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <header>
+      <h1>Lenticular tilt bench</h1>
+      <p class="lede">A 7.8 × 9.6 in print under your measured 100.0 LPI lens. Drag the print to tilt it and see what the lens shows from each side.</p>
+    </header>
+
+    <fieldset class="group">
+      <legend>Pictures</legend>
+      <p class="hint">Pick a set in the strip under the print. Each tile shows picture A and, cut on the diagonal, picture B.</p>
+      <div class="upload">
+        <label for="files" class="hint">Your own pictures: pick 2 to 4 images. They are used in file-name order and stay in this browser.</label>
+        <input type="file" id="files" accept="image/*" multiple>
+        <p class="msg" id="fileMsg" hidden></p>
+      </div>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Effect</legend>
+      <div class="seg" role="radiogroup" aria-label="Effect">
+        <input type="radio" name="effect" id="fx-flip" value="flip" checked><label for="fx-flip">Flip</label>
+        <input type="radio" name="effect" id="fx-morph" value="morph"><label for="fx-morph">Morph</label>
+        <input type="radio" name="effect" id="fx-zoom" value="zoom"><label for="fx-zoom">Zoom</label>
+      </div>
+      <p class="hint" id="fxText"></p>
+      <p class="math" id="fxMath"></p>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Tilt</legend>
+      <div class="row">
+        <label for="tilt">Left and right</label><output id="tiltOut" for="tilt">−14°</output>
+        <input type="range" id="tilt" min="-60" max="60" step="1" value="-14">
+      </div>
+      <div class="actions">
+        <button type="button" class="btn" id="rock" aria-pressed="false">Rock it</button>
+        <button type="button" class="btn" id="square">Face on</button>
+      </div>
+      <label class="check"><input type="checkbox" id="lift"> Lift the lens off</label>
+      <p class="hint">Without the lens the paper shows every frame at once, woven in thin columns.</p>
+    </fieldset>
+
+    <fieldset class="group">
+      <legend>Lens</legend>
+      <div class="row">
+        <label for="pitch">Pitch mismatch</label><output id="pitchOut" for="pitch">0.00 LPI</output>
+        <input type="range" id="pitch" min="-0.5" max="0.5" step="0.01" value="0">
+        <p class="hint" id="pitchText">The print matches the lens, so the whole sheet changes at once.</p>
+      </div>
+      <div class="row">
+        <label for="ghost">Ghosting</label><output id="ghostOut" for="ghost">25%</output>
+        <input type="range" id="ghost" min="0" max="1" step="0.01" value="0.25">
+        <p class="hint">How much of the next frame bleeds in near each switch.</p>
+      </div>
+      <div class="row">
+        <label for="angle">Viewing angle</label><output id="angleOut" for="angle">32°</output>
+        <input type="range" id="angle" min="20" max="50" step="1" value="32">
+        <p class="hint">An assumed value. The tilt needed to go through every frame once; check your sheet's spec.</p>
+      </div>
+    </fieldset>
+
+    <section class="group cmd" aria-labelledby="printHead">
+      <legend id="printHead" role="heading" aria-level="2">Print this</legend>
+      <pre id="cmd"></pre>
+      <div class="actions"><button type="button" class="btn" id="copy">Copy command</button></div>
+      <p class="hint" id="cmdNote">Run it in the PosterMaker worktree, then print the TIFF on Letter at 100%.</p>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>
+(() => {
+  const POSTER = { w: 7.8, h: 9.6 };        // inches, the Letter flip print
+  const LENS_PX = 1200 / 100;                // 12 px per lens at 1200 ppi and 100 LPI
+  const SETS = [
+    { id: "city", name: "City, day to night", frames: ["sets/city-a.jpg", "sets/city-b.jpg"] },
+    { id: "volcano", name: "Volcano, calm to erupting", frames: ["sets/volcano-a.jpg", "sets/volcano-b.jpg"] },
+    { id: "bloom", name: "Bud to bloom", frames: ["sets/bloom-a.jpg", "sets/bloom-b.jpg"] },
+    { id: "station", name: "Space station, day to night", frames: ["sets/station-a.jpg", "sets/station-b.jpg"] },
+    { id: "station3d", name: "Space station in 3D, four views", frames: ["sets/station3d-1.jpg", "sets/station3d-2.jpg", "sets/station3d-3.jpg", "sets/station3d-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the Earth sits behind the paper, the station on it, the astronaut in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/images/3d-bg.png:36 --layer output/lenticular/images/3d-station-key.png:0:key --layer output/lenticular/images/3d-front-key.png:-44:key",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "station3dp", name: "Space station in 3D, photoreal", frames: ["sets/station3dp-1.jpg", "sets/station3dp-2.jpg", "sets/station3dp-3.jpg", "sets/station3dp-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip, with photoreal layers: the Earth sits behind the paper, the station on it, the astronaut in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/images/3dp-bg.png:36 --layer output/lenticular/images/3dp-station.png:0:key --layer output/lenticular/images/3dp-front.png:-44:key --despill-all --out output/lenticular/letter/7-station-3d-photo.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "oak", name: "Oak tree, summer to winter", frames: ["sets/oak-a.jpg", "sets/oak-b.jpg"] },
+    { id: "cat", name: "Cat, open eyes to a wink", frames: ["sets/cat-a.jpg", "sets/cat-b.jpg"] },
+    { id: "egg", name: "Egg to hatched chick", frames: ["sets/egg-a.jpg", "sets/egg-b.jpg"] },
+    { id: "lighthouse", name: "Lighthouse, calm day to stormy night", frames: ["sets/lighthouse-a.jpg", "sets/lighthouse-b.jpg"] },
+    { id: "rocket", name: "Rocket, on the pad to lift-off", frames: ["sets/rocket-a.jpg", "sets/rocket-b.jpg"] },
+    { id: "fish", name: "Fish to X-ray skeleton", frames: ["sets/fish-a.jpg", "sets/fish-b.jpg"] },
+    { id: "butterfly", name: "Caterpillar to butterfly", frames: ["sets/butterfly-a.jpg", "sets/butterfly-b.jpg"] },
+    { id: "pumpkin", name: "Pumpkin to jack-o'-lantern", frames: ["sets/pumpkin-a.jpg", "sets/pumpkin-b.jpg"] },
+    { id: "moon", name: "Moon, crescent to full", frames: ["sets/moon-a.jpg", "sets/moon-b.jpg"] },
+    { id: "chest", name: "Treasure chest, shut to open", frames: ["sets/chest-a.jpg", "sets/chest-b.jpg"] },
+    { id: "real-eagle", group: "real", name: "Eagle over snowy peaks, 3D", frames: ["sets/real-01-eagle-1.jpg", "sets/real-01-eagle-2.jpg", "sets/real-01-eagle-3.jpg", "sets/real-01-eagle-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the snowy peaks sit behind the paper, the eagle on it, the pine branches in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/01-eagle-bg.png:36 --layer output/lenticular/real/images/01-eagle-mid.png:0:key --layer output/lenticular/real/images/01-eagle-front.png:-44:key --despill-all --out output/lenticular/real/01-eagle-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-ship", group: "real", name: "Tall ship in a storm, 3D", frames: ["sets/real-02-ship-1.jpg", "sets/real-02-ship-2.jpg", "sets/real-02-ship-3.jpg", "sets/real-02-ship-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the storm clouds sit behind the paper, the ship on it, the breaking wave in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/02-ship-bg.png:32 --layer output/lenticular/real/images/02-ship-mid.png:0:key --layer output/lenticular/real/images/02-ship-front.png:-40:key --despill-all --out output/lenticular/real/02-ship-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-whale", group: "real", name: "Humpback whale breaching, 3D", frames: ["sets/real-03-whale-1.jpg", "sets/real-03-whale-2.jpg", "sets/real-03-whale-3.jpg", "sets/real-03-whale-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the ocean horizon sits behind the paper, the whale on it, the spray in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/03-whale-bg.png:30 --layer output/lenticular/real/images/03-whale-mid.png:0:key --layer output/lenticular/real/images/03-whale-front.png:-40:key --despill-all --out output/lenticular/real/03-whale-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-lion", group: "real", name: "Lion at sunset, 3D", frames: ["sets/real-04-lion-1.jpg", "sets/real-04-lion-2.jpg", "sets/real-04-lion-3.jpg", "sets/real-04-lion-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the acacia savanna sits behind the paper, the lion on its rock on it, the tall grass in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/04-lion-bg.png:36 --layer output/lenticular/real/images/04-lion-mid.png:0:key --layer output/lenticular/real/images/04-lion-front.png:-44:key --despill-all --out output/lenticular/real/04-lion-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-turtle", group: "real", name: "Sea turtle over a reef, 3D", frames: ["sets/real-05-turtle-1.jpg", "sets/real-05-turtle-2.jpg", "sets/real-05-turtle-3.jpg", "sets/real-05-turtle-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the coral reef sits behind the paper, the turtle on it, the small fish in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/05-turtle-bg.png:30 --layer output/lenticular/real/images/05-turtle-mid.png:0:key --layer output/lenticular/real/images/05-turtle-front.png:-36:key --despill-all --out output/lenticular/real/05-turtle-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-balloons", group: "real", name: "Hot air balloons over a canyon, 3D", frames: ["sets/real-06-balloons-1.jpg", "sets/real-06-balloons-2.jpg", "sets/real-06-balloons-3.jpg", "sets/real-06-balloons-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the canyon sits behind the paper, one balloon on it, a close balloon in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/06-balloons-bg.png:40 --layer output/lenticular/real/images/06-balloons-mid.png:0:key --layer output/lenticular/real/images/06-balloons-front.png:-48:key --despill-all --out output/lenticular/real/06-balloons-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-train", group: "real", name: "Steam train on a viaduct, 3D", frames: ["sets/real-07-train-1.jpg", "sets/real-07-train-2.jpg", "sets/real-07-train-3.jpg", "sets/real-07-train-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the mountains sit behind the paper, the train on its viaduct on it, the pines in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/07-train-bg.png:36 --layer output/lenticular/real/images/07-train-mid.png:0:key --layer output/lenticular/real/images/07-train-front.png:-40:key --despill-all --out output/lenticular/real/07-train-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-wolf", group: "real", name: "Wolf in falling snow, 3D", frames: ["sets/real-08-wolf-1.jpg", "sets/real-08-wolf-2.jpg", "sets/real-08-wolf-3.jpg", "sets/real-08-wolf-4.jpg"],
+      names: ["view 1", "view 2", "view 3", "view 4"],
+      note: "3D, not a flip: the snowy forest sits behind the paper, the wolf on it, the falling snow in front. On the real sheet each eye sees a different view; here a tilt steps through them.",
+      cmd: "npm run lenticular:3d -- --layer output/lenticular/real/images/08-wolf-bg.png:30 --layer output/lenticular/real/images/08-wolf-mid.png:0:key --layer output/lenticular/real/images/08-wolf-front.png:-36:key --despill-all --out output/lenticular/real/08-wolf-3d.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 in square TIFF on Letter at 100%. If the depth looks inside out, add --reverse." },
+    { id: "real-owl", group: "real", name: "Owl, eyes closed to open", frames: ["sets/real-09-owl-1.jpg", "sets/real-09-owl-2.jpg"],
+      names: ["eyes closed", "eyes open"],
+      note: "A two-frame flip: tilt the sheet and the owl opens its eyes. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --a output/lenticular/real/images/print/09-owl-a.png --b output/lenticular/real/images/print/09-owl-b.png --out output/lenticular/real/09-owl-flip.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom. The two pictures in images/print/ are cut higher than centre by images/crop-print.py, so the top of the subject stays in the print." },
+    { id: "real-lake", group: "real", name: "Lake at dusk to northern lights", frames: ["sets/real-10-lake-1.jpg", "sets/real-10-lake-2.jpg"],
+      names: ["dusk", "northern lights"],
+      note: "A two-frame flip: the same lake at dusk, then under the northern lights. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --a output/lenticular/real/images/10-lake-a.png --b output/lenticular/real/images/10-lake-b.png --out output/lenticular/real/10-lake-flip.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom." },
+    { id: "real-volcano", group: "real", name: "Iceland volcano, calm to erupting", frames: ["sets/real-11-volcano-1.jpg", "sets/real-11-volcano-2.jpg"],
+      names: ["calm day", "eruption"],
+      note: "A two-frame flip: the same volcano on a calm day, then erupting at night. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --a output/lenticular/real/images/print/11-volcano-a.png --b output/lenticular/real/images/print/11-volcano-b.png --out output/lenticular/real/11-volcano-flip.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom. The two pictures in images/print/ are cut higher than centre by images/crop-print.py, so the top of the subject stays in the print." },
+    { id: "real-lighthouse", group: "real", name: "Lighthouse, calm to storm", frames: ["sets/real-12-lighthouse-1.jpg", "sets/real-12-lighthouse-2.jpg"],
+      names: ["calm", "storm"],
+      note: "A two-frame flip: the same lighthouse on a calm afternoon, then in a storm. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --a output/lenticular/real/images/print/12-lighthouse-a.png --b output/lenticular/real/images/print/12-lighthouse-b.png --out output/lenticular/real/12-lighthouse-flip.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom. The two pictures in images/print/ are cut higher than centre by images/crop-print.py, so the top of the subject stays in the print." },
+    { id: "real-lotus", group: "real", name: "Lotus, bud to bloom", frames: ["sets/real-13-lotus-1.jpg", "sets/real-13-lotus-2.jpg"],
+      names: ["bud", "bloom"],
+      note: "A two-frame flip: a close-up lotus bud that opens into a full bloom. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --a output/lenticular/real/images/13-lotus-a.png --b output/lenticular/real/images/13-lotus-b.png --out output/lenticular/real/13-lotus-flip.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom." },
+    { id: "real-chameleon", group: "real", name: "Chameleon, green to red", frames: ["sets/real-14-chameleon-1.jpg", "sets/real-14-chameleon-2.jpg"],
+      names: ["green", "red"],
+      note: "A two-frame flip: the same chameleon turning from green to red. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --a output/lenticular/real/images/14-chameleon-a.png --b output/lenticular/real/images/14-chameleon-b.png --out output/lenticular/real/14-chameleon-flip.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom." },
+    { id: "real-horse", group: "real", name: "Galloping horse, four strides", frames: ["sets/real-15-horse-1.jpg", "sets/real-15-horse-2.jpg", "sets/real-15-horse-3.jpg", "sets/real-15-horse-4.jpg"],
+      names: ["stride 1", "stride 2", "stride 3", "stride 4"],
+      note: "Four-frame motion: a slow tilt steps the horse through four strides of a gallop. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --effect motion --frame output/lenticular/real/images/15-horse-1.png --frame output/lenticular/real/images/15-horse-2.png --frame output/lenticular/real/images/15-horse-3.png --frame output/lenticular/real/images/15-horse-4.png --out output/lenticular/real/15-horse-motion.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom." },
+    { id: "real-hummingbird", group: "real", name: "Hummingbird, four wingbeats", frames: ["sets/real-16-hummingbird-1.jpg", "sets/real-16-hummingbird-2.jpg", "sets/real-16-hummingbird-3.jpg", "sets/real-16-hummingbird-4.jpg"],
+      names: ["wings 1", "wings 2", "wings 3", "wings 4"],
+      note: "Four-frame motion: a slow tilt steps the hummingbird's wings through one beat. The ridges run top to bottom, so only a left or right tilt changes the picture.",
+      cmd: "npm run lenticular:flip -- --effect motion --frame output/lenticular/real/images/16-hummingbird-1.png --frame output/lenticular/real/images/16-hummingbird-2.png --frame output/lenticular/real/images/16-hummingbird-3.png --frame output/lenticular/real/images/16-hummingbird-4.png --out output/lenticular/real/16-hummingbird-motion.tiff",
+      cmdNote: "Run it in the PosterMaker worktree, then print the 7.8 × 9.6 in TIFF on Letter at 100%, lens ridges top to bottom." },
+  ];
+  const FX_TEXT = {
+    flip: "Each picture is one frame. Two pictures flip; three or four play as a short motion.",
+    morph: "Four frames that blend the first picture into the second.",
+    zoom: "Four frames of the first picture, each one 10% closer.",
+    "3d": "Four views of one scene, one per eye position. Tilting steps through them; real depth shows only on the print, where each eye sees its own view. Morph and Zoom would blend or enlarge the views, so they are off for 3D sets.",
+    motion: "Four frames of one movement. Tilting steps through them in order. Morph and Zoom are off: the frames are already made.",
+  };
+  // flat: 1 or 2 pictures the effect turns into frames; 3d and motion: sets that bring their own 4 frames
+  const kindOf = (s) => (!s ? (own && own.count > 2 ? "motion" : "flat") : s.frames.length <= 2 ? "flat" : /\b3D\b/.test(s.name) ? "3d" : "motion");
+  let flatEffect = "flip"; // the effect picked on flat sets, given back when one is picked again
+  const state = { group: "drawn", set: "city", effect: "flip", yaw: -14, pitch: 4, lift: false, dLpi: 0, ghost: 0.25, view: 32, rock: false };
+  let own = null; // { textures, aspects, names }
+
+  const $ = (id) => document.getElementById(id);
+  const note = $("stageNote");
+
+  // Set picker: a filmstrip of native radios, each tile A and B split on the diagonal
+  const setsEl = $("sets");
+  const groupOf = (s) => s.group ?? "drawn";
+  const lastSet = { drawn: "city", real: SETS.find((s) => groupOf(s) === "real").id }; // each style remembers its own pick
+  for (const s of SETS) {
+    const d = document.createElement("div");
+    d.className = "tile";
+    d.dataset.group = groupOf(s);
+    d.hidden = groupOf(s) !== state.group;
+    d.innerHTML = `<input type="radio" name="set" id="set-${s.id}" value="${s.id}"${s.id === state.set ? " checked" : ""}>
+      <label for="set-${s.id}" title="${s.name}"><img src="${s.frames[0]}" alt=""><img src="${s.frames[s.frames.length - 1]}" alt=""><span class="sr-only">${s.name}</span></label>`;
+    setsEl.append(d);
+  }
+  const ownCard = document.createElement("div");
+  ownCard.className = "tile";
+  ownCard.innerHTML = `<input type="radio" name="set" id="set-own" value="own" disabled>
+    <label for="set-own" class="own" id="ownThumb" title="Your pictures: add them in the panel"><span aria-hidden="true">Yours</span><span class="sr-only">Your pictures, add them in the panel first</span></label>`;
+  setsEl.append(ownCard);
+
+  const radios = () => [...setsEl.querySelectorAll('input[name="set"]:not(:disabled)')].filter((r) => !r.parentElement.hidden);
+  const smooth = () => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
+  function showSet() {
+    const list = radios(), i = list.findIndex((r) => r.checked);
+    const s = SETS.find((x) => x.id === state.set);
+    $("setName").textContent = s ? s.name : "Your pictures";
+    $("setCount").textContent = `${i + 1} of ${list.length}`;
+    const tile = list[i] && list[i].parentElement;
+    if (!tile) return;
+    // centre the tile, clamped to the scroll range: Chrome stalls a smooth scroll aimed past either end of a snap container
+    const max = setsEl.scrollWidth - setsEl.clientWidth;
+    const left = Math.max(0, Math.min(max, Math.round(tile.offsetLeft - (setsEl.clientWidth - tile.offsetWidth) / 2)));
+    setsEl.scrollTo({ left, behavior: smooth() });
+  }
+  function stepSet(dir) {
+    const list = radios(), i = list.findIndex((r) => r.checked);
+    const next = list[(i + dir + list.length) % list.length];
+    next.checked = true;
+    next.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  // Illustrated or Realistic: show that style's tiles (your own pictures stay in both) and go back to its last pick
+  document.querySelectorAll('input[name="group"]').forEach((r) => r.addEventListener("change", () => {
+    if (state.set !== "own") lastSet[state.group] = state.set;
+    state.group = r.value;
+    for (const t of setsEl.querySelectorAll(".tile[data-group]")) t.hidden = t.dataset.group !== state.group;
+    const pick = $(`set-${lastSet[state.group]}`);
+    pick.checked = true;
+    pick.dispatchEvent(new Event("change", { bubbles: true }));
+  }));
+  $("prevSet").addEventListener("click", () => stepSet(-1));
+  $("nextSet").addEventListener("click", () => stepSet(1));
+  showSet();
+
+  if (!window.THREE) { note.textContent = "The 3D library did not load, so the preview is off. Reload the page to try again."; return; }
+  const canvas = $("view");
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); }
+  catch (e) { note.textContent = "This browser could not start WebGL, so the 3D preview is off."; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+  const css = getComputedStyle(document.documentElement);
+  const tok = (name) => css.getPropertyValue(name).trim();
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(tok("--stage"));
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 300);
+  const CENTRE_Y = 0.7 + POSTER.h / 2;
+
+  // Cutting mat: 1/2 in grid, inch lines, 5 in rules and inch numbers along two edges
+  const MAT_IN = 48, MAT_PX = 2048, ppi = MAT_PX / MAT_IN;
+  const mc = document.createElement("canvas"); mc.width = mc.height = MAT_PX;
+  const g = mc.getContext("2d");
+  g.fillStyle = tok("--mat"); g.fillRect(0, 0, MAT_PX, MAT_PX);
+  for (let i = 0; i <= MAT_IN * 2; i++) {
+    const p = Math.round(i * ppi / 2) + 0.5, inch = i % 2 === 0, five = i % 10 === 0;
+    g.strokeStyle = tok(five ? "--mat-five" : inch ? "--mat-inch" : "--mat-half");
+    g.lineWidth = five ? 2 : 1;
+    g.beginPath(); g.moveTo(p, 0); g.lineTo(p, MAT_PX); g.moveTo(0, p); g.lineTo(MAT_PX, p); g.stroke();
+  }
+  g.fillStyle = tok("--mat-num"); g.font = "500 13px 'IBM Plex Mono', monospace";
+  for (let i = 1; i < MAT_IN; i++) { g.fillText(String(i), i * ppi + 3, 15); g.fillText(String(i), 3, i * ppi - 3); }
+  const matTex = new THREE.CanvasTexture(mc);
+  matTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(MAT_IN, MAT_IN), new THREE.MeshBasicMaterial({ map: matTex }));
+  mat.rotation.x = -Math.PI / 2;
+  mat.position.set(0, 0, -6);
+  scene.add(mat);
+
+  // Soft contact shadow under the print
+  const sc = document.createElement("canvas"); sc.width = 256; sc.height = 64;
+  const sg = sc.getContext("2d");
+  const grad = sg.createRadialGradient(128, 32, 4, 128, 32, 120);
+  grad.addColorStop(0, tok("--mat-shadow")); grad.addColorStop(1, "transparent");
+  sg.setTransform(1, 0, 0, 0.27, 0, 23.4); sg.fillStyle = grad; sg.fillRect(0, 0, 256, 240);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(10, 2.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, opacity: 0.55, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.01;
+  scene.add(shadow);
+
+  // The print: a thin lens sheet whose front face runs the lens shader
+  const group = new THREE.Group();
+  group.position.y = CENTRE_Y;
+  scene.add(group);
+  const THICK = 0.024; // 0.6 mm
+  const edge = new THREE.Mesh(new THREE.BoxGeometry(POSTER.w, POSTER.h, THICK), new THREE.MeshBasicMaterial({ color: tok("--sheet-edge") }));
+  group.add(edge);
+
+  const blank = new THREE.DataTexture(new Uint8Array([200, 200, 200, 255]), 1, 1); blank.needsUpdate = true;
+  const uniforms = {
+    t0: { value: blank }, t1: { value: blank }, t2: { value: blank }, t3: { value: blank },
+    uAspect: { value: new THREE.Vector4(1, 1, 1, 1) },
+    uPosterAspect: { value: POSTER.w / POSTER.h },
+    uEffect: { value: 0 }, uFrames: { value: 2 },
+    uCam: { value: new THREE.Vector3() }, uLight: { value: new THREE.Vector3() },
+    uView: { value: THREE.MathUtils.degToRad(32) },
+    uDLpi: { value: 0 }, uGhost: { value: 0.25 }, uWidthIn: { value: POSTER.w }, uLift: { value: 0 },
+  };
+  const lensMat = new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `
+      varying vec2 vUv; varying vec3 vLocal;
+      void main() { vUv = uv; vLocal = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D t0, t1, t2, t3;
+      uniform vec4 uAspect; uniform float uPosterAspect;
+      uniform int uEffect; uniform int uFrames;
+      uniform vec3 uCam; uniform vec3 uLight;
+      uniform float uView, uDLpi, uGhost, uWidthIn, uLift;
+      varying vec2 vUv; varying vec3 vLocal;
+
+      vec2 cover(vec2 uv, float a) {
+        vec2 s = vec2(1.0);
+        if (a > uPosterAspect) s.x = uPosterAspect / a; else s.y = a / uPosterAspect;
+        return (uv - 0.5) * s + 0.5;
+      }
+      vec3 img(sampler2D t, float a, vec2 uv) { return texture2D(t, cover(uv, a)).rgb; }
+      // Every texture is sampled on every pixel, outside any branch that depends on
+      // the pixel: a texture read inside such a branch loses its mip level where
+      // neighbouring pixels take different frames, and draws a thin dashed line there.
+      vec3 frame(sampler2D t, float a, float k) {
+        if (uEffect == 1) return mix(img(t0, uAspect.x, vUv), img(t1, uAspect.y, vUv), k);
+        if (uEffect == 2) return img(t0, uAspect.x, (vUv - 0.5) / (1.0 + 0.3 * k) + 0.5);
+        return img(t, a, vUv);
+      }
+      vec3 pick(float i, vec3 f0, vec3 f1, vec3 f2, vec3 f3) {
+        return i < 0.5 ? f0 : i < 1.5 ? f1 : i < 2.5 ? f2 : f3;
+      }
+      void main() {
+        vec3 d = normalize(uCam - vLocal);
+        float th = atan(d.x, d.z);
+        float n = float(uFrames);
+        float m = max(n - 1.0, 1.0);
+        vec3 f0 = frame(t0, uAspect.x, 0.0), f1 = frame(t1, uAspect.y, 1.0 / m);
+        vec3 f2 = frame(t2, uAspect.z, 2.0 / m), f3 = frame(t3, uAspect.w, 3.0 / m);
+        vec3 col = vec3(0.0);
+        if (uLift > 0.5) {
+          col = f0 + f1 + (n > 2.5 ? f2 : vec3(0.0)) + (n > 3.5 ? f3 : vec3(0.0));
+          col /= n;
+        } else {
+          // which column of the woven print sits under the lens, from the view angle,
+          // plus the drift a pitch mismatch adds across the width (bands every 1/dLPI in)
+          float s = 0.5 + th / uView + vUv.x * uWidthIn * uDLpi;
+          float t = fract(s) * n;
+          float fi = floor(t), fr = t - fi;
+          col = pick(fi, f0, f1, f2, f3);
+          float w = max(uGhost * 0.5, 1e-4);
+          if (fr < w) col = mix(pick(mod(fi - 1.0 + n, n), f0, f1, f2, f3), col, 0.5 + 0.5 * fr / w);
+          else if (fr > 1.0 - w) col = mix(col, pick(mod(fi + 1.0, n), f0, f1, f2, f3), 0.5 * (fr - (1.0 - w)) / w);
+        }
+        // the plastic's sheen; weaker on bare paper
+        vec3 h = normalize(normalize(uLight) + d);
+        float spec = pow(max(h.z, 0.0), 90.0) * (uLift > 0.5 ? 0.06 : 0.28);
+        gl_FragColor = vec4(col + spec, 1.0);
+      }`,
+  });
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(POSTER.w, POSTER.h), lensMat);
+  face.position.z = THICK / 2 + 0.0015;
+  group.add(face);
+
+  const LIGHT = new THREE.Vector3(-0.45, 0.55, 0.7).normalize();
+  const loader = new THREE.TextureLoader();
+  const cache = new Map();
+  function loadTex(url) {
+    if (!cache.has(url)) cache.set(url, new Promise((res, rej) => loader.load(url, (t) => { prepTex(t); res(t); }, undefined, rej)));
+    return cache.get(url);
+  }
+  function prepTex(t) {
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  const aspectOf = (t) => (t.image && t.image.width ? t.image.width / t.image.height : 1);
+
+  let current = { textures: [blank, blank], count: 2, names: ["A", "B"] };
+  async function useSet(id) {
+    if (id === "own") { if (own) current = own; apply(); return; }
+    const s = SETS.find((x) => x.id === id);
+    note.textContent = "Loading the pictures…";
+    try {
+      const textures = await Promise.all(s.frames.map(loadTex));
+      if (state.set !== id) return;
+      current = { textures, count: textures.length, names: s.names ?? ["A", "B"] };
+      note.textContent = s.note ?? "Drag the print to tilt it. The ridges run top to bottom, so only a left or right tilt changes the picture.";
+    } catch (e) {
+      note.textContent = "These pictures did not load. Pick another set or reload the page.";
+    }
+    apply();
+  }
+
+  function frameCount() {
+    if (state.effect === "flip") return Math.min(current.count, 4);
+    return 4;
+  }
+
+  function syncEffect() {
+    const kind = kindOf(SETS.find((x) => x.id === state.set));
+    const fixed = kind !== "flat";
+    if (fixed && state.effect !== "flip") { flatEffect = state.effect; state.effect = "flip"; }
+    if (!fixed && flatEffect !== "flip" && state.effect === "flip") { state.effect = flatEffect; flatEffect = "flip"; }
+    $(`fx-${state.effect}`).checked = true;
+    for (const id of ["fx-morph", "fx-zoom"]) { $(id).hidden = fixed; document.querySelector(`label[for="${id}"]`).hidden = fixed; }
+    document.querySelector(".seg").classList.toggle("one", fixed);
+    document.querySelector('label[for="fx-flip"]').textContent = kind === "3d" ? "3D views" : kind === "motion" ? "Motion" : "Flip";
+    return kind;
+  }
+
+  function apply() {
+    state.kind = syncEffect();
+    const tx = current.textures;
+    ["t0", "t1", "t2", "t3"].forEach((k, i) => { uniforms[k].value = tx[Math.min(i, tx.length - 1)]; });
+    uniforms.uAspect.value.set(...[0, 1, 2, 3].map((i) => aspectOf(tx[Math.min(i, tx.length - 1)])));
+    uniforms.uEffect.value = { flip: 0, morph: 1, zoom: 2 }[state.effect];
+    uniforms.uFrames.value = frameCount();
+    uniforms.uView.value = THREE.MathUtils.degToRad(state.view);
+    uniforms.uDLpi.value = state.dLpi;
+    uniforms.uGhost.value = state.ghost;
+    uniforms.uLift.value = state.lift ? 1 : 0;
+    updatePanel();
+    draw();
+  }
+
+  function updatePanel() {
+    const n = frameCount();
+    $("fxText").textContent = state.effect === "flip" && current.count < 2 ? "Pick a set to see a flip." : FX_TEXT[state.kind === "flat" ? state.effect : state.kind];
+    $("fxMath").textContent = `${n} frames per lens: ${LENS_PX.toFixed(3)} px per lens at 1200 ppi, ${(LENS_PX / n).toFixed(2)} px per frame`;
+    const d = state.dLpi;
+    $("pitchOut").textContent = `${d > 0 ? "+" : d < 0 ? "−" : ""}${Math.abs(d).toFixed(2)} LPI`;
+    $("pitchText").textContent = d === 0
+      ? "The print matches the lens, so the whole sheet changes at once."
+      : `Off by ${Math.abs(d).toFixed(2)} LPI: dark and light bands repeat every ${(1 / Math.abs(d)).toFixed(1)} in across the sheet. This is what the pitch test catches.`;
+    $("ghostOut").textContent = `${Math.round(state.ghost * 100)}%`;
+    $("angleOut").textContent = `${state.view}°`;
+    const s = SETS.find((x) => x.id === state.set);
+    if (state.set === "own") {
+      $("cmd").textContent = own && own.count === 4 && state.effect === "flip"
+        ? "npm run lenticular:flip -- --effect motion --frame <image 1> --frame <image 2> --frame <image 3> --frame <image 4>"
+        : "npm run lenticular:flip -- --a <first image> --b <second image>";
+    } else if (s.cmd) {
+      $("cmd").textContent = s.cmd;
+    } else {
+      $("cmd").textContent = `npm run lenticular:flip -- --a output/lenticular/images/${s.id}-a.png --b output/lenticular/images/${s.id}-b.png`;
+    }
+    $("cmdNote").textContent = s?.cmdNote && state.effect === "flip" ? s.cmdNote
+      : state.effect === "flip" && (n === 2 || n === 4)
+      ? "Run it in the PosterMaker worktree, then print the TIFF on Letter at 100%."
+      : "The print script makes two-picture flips and four-picture motion. Morph, Zoom and three-frame motion are preview only for now.";
+  }
+
+  // Camera fit and resize
+  const stage = $("viewBox");
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const half = THREE.MathUtils.degToRad(camera.fov / 2);
+    const fitH = (POSTER.h / 2 + 1.4) / Math.tan(half);
+    const fitW = (POSTER.w / 2 + 1.6) / (Math.tan(half) * camera.aspect);
+    const dist = Math.max(fitH, fitW);
+    camera.position.set(0, CENTRE_Y + dist * 0.16, dist);
+    camera.lookAt(0, CENTRE_Y - 0.2, 0);
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  new ResizeObserver(resize).observe(stage);
+
+  // Render on demand
+  let queued = false;
+  function draw() { if (!queued) { queued = true; requestAnimationFrame(render); } }
+  const tmpQ = new THREE.Quaternion();
+  function render() {
+    queued = false;
+    group.rotation.set(THREE.MathUtils.degToRad(state.pitch), THREE.MathUtils.degToRad(state.yaw), 0, "YXZ");
+    shadow.rotation.z = -THREE.MathUtils.degToRad(state.yaw);
+    group.updateMatrixWorld(true);
+    const camLocal = group.worldToLocal(camera.position.clone());
+    uniforms.uCam.value.copy(camLocal);
+    tmpQ.copy(group.quaternion).invert();
+    uniforms.uLight.value.copy(LIGHT).applyQuaternion(tmpQ);
+    renderer.render(scene, camera);
+    // readout: the frame at the centre of the sheet, same formula as the shader
+    const th = Math.atan2(camLocal.x, camLocal.z);
+    const n = frameCount();
+    const s = 0.5 + th / THREE.MathUtils.degToRad(state.view) + 0.5 * POSTER.w * state.dLpi;
+    const f = Math.floor((((s % 1) + 1) % 1) * n);
+    const label = state.lift ? "every frame" : state.effect === "flip" ? (current.names[f] || "ABCD"[f]) : `frame ${f + 1} of ${n}`;
+    $("roFrame").textContent = label;
+    const yawTxt = `${state.yaw > 0 ? "+" : state.yaw < 0 ? "−" : ""}${Math.abs(Math.round(state.yaw))}°`;
+    $("roTilt").textContent = yawTxt;
+    $("tiltOut").textContent = yawTxt;
+  }
+
+  // Dragging, keys and the tilt slider all move the same state
+  const tilt = $("tilt");
+  function setYaw(v, fromSlider) {
+    state.yaw = Math.max(-60, Math.min(60, v));
+    if (!fromSlider) tilt.value = String(Math.round(state.yaw));
+    draw();
+  }
+  let dragging = null;
+  canvas.addEventListener("pointerdown", (e) => { dragging = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); stopRock(); });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
+    dragging = { x: e.clientX, y: e.clientY };
+    state.pitch = Math.max(-25, Math.min(25, state.pitch + dy * 0.15));
+    setYaw(state.yaw + dx * 0.3);
+  });
+  const endDrag = () => { dragging = null; };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); stopRock(); setYaw(state.yaw + (e.key === "ArrowRight" ? 2 : -2)); }
+  });
+  tilt.addEventListener("input", () => { stopRock(); setYaw(Number(tilt.value), true); });
+
+  // Rock: a slow left-right sway, only while the button is on and the page is visible
+  const rockBtn = $("rock");
+  let rockStart = 0, rockFrame = 0;
+  function rockLoop(t) {
+    if (!state.rock || document.hidden) { rockFrame = 0; return; }
+    setYaw(26 * Math.sin((t - rockStart) / 1000 * 1.2));
+    rockFrame = requestAnimationFrame(rockLoop);
+  }
+  function startRock() { state.rock = true; rockBtn.setAttribute("aria-pressed", "true"); rockBtn.textContent = "Stop rocking"; rockStart = performance.now() - Math.asin(Math.max(-1, Math.min(1, state.yaw / 26))) / 1.2 * 1000; if (!rockFrame) rockFrame = requestAnimationFrame(rockLoop); }
+  function stopRock() { state.rock = false; rockBtn.setAttribute("aria-pressed", "false"); rockBtn.textContent = "Rock it"; }
+  rockBtn.addEventListener("click", () => (state.rock ? stopRock() : startRock()));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && state.rock && !rockFrame) rockFrame = requestAnimationFrame(rockLoop); });
+  $("square").addEventListener("click", () => { stopRock(); state.pitch = 0; setYaw(0); });
+
+  // Panel inputs
+  setsEl.addEventListener("change", (e) => { if (e.target.name === "set") { state.set = e.target.value; showSet(); useSet(state.set); } });
+  document.querySelectorAll('input[name="effect"]').forEach((r) => r.addEventListener("change", () => { state.effect = r.value; flatEffect = "flip"; apply(); }));
+  $("lift").addEventListener("change", (e) => { state.lift = e.target.checked; apply(); });
+  $("pitch").addEventListener("input", (e) => { state.dLpi = Number(e.target.value); apply(); });
+  $("ghost").addEventListener("input", (e) => { state.ghost = Number(e.target.value); apply(); });
+  $("angle").addEventListener("input", (e) => { state.view = Number(e.target.value); apply(); });
+
+  $("copy").addEventListener("click", async () => {
+    const btn = $("copy"), text = $("cmd").textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+    catch (e) {
+      const r = document.createRange(); r.selectNodeContents($("cmd"));
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      btn.textContent = "Selected, press Cmd+C";
+    }
+    setTimeout(() => { btn.textContent = "Copy command"; }, 2000);
+  });
+
+  // Own pictures: 2 to 4 files, file-name order
+  $("files").addEventListener("change", async (e) => {
+    const msg = $("fileMsg");
+    const files = [...e.target.files].filter((f) => f.type.startsWith("image/")).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (files.length < 2 || files.length > 4) { msg.textContent = `Pick 2 to 4 images; you picked ${files.length}.`; msg.hidden = false; return; }
+    msg.hidden = true;
+    try {
+      const textures = await Promise.all(files.map((f) => new Promise((res, rej) => {
+        const url = URL.createObjectURL(f);
+        loader.load(url, (t) => { prepTex(t); res(t); }, undefined, () => rej(new Error(f.name)));
+      })));
+      own = { textures, count: textures.length, names: files.map((f, i) => "ABCD"[i]) };
+      // the tile shows the first and last picture, split on the diagonal like the sets
+      const thumb = $("ownThumb");
+      thumb.innerHTML = "";
+      [textures[0], textures[textures.length - 1]].forEach((t) => { const im = document.createElement("img"); im.src = t.image.src; im.alt = ""; thumb.append(im); });
+      const name = document.createElement("span"); name.className = "sr-only"; name.textContent = "Your pictures"; thumb.append(name);
+      thumb.title = "Your pictures";
+      const radio = $("set-own"); radio.disabled = false; radio.checked = true;
+      state.set = "own"; current = own;
+      showSet();
+      apply();
+    } catch (err) {
+      msg.textContent = `${err.message} could not be read as an image. Try a PNG or JPEG.`; msg.hidden = false;
+    }
+  });
+
+  resize();
+  useSet(state.set);
+})();
+</script>

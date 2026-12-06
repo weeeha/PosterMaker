@@ -18,10 +18,13 @@ the README.
 npm run dev
 npm run build
 npm run lint         # eslint
+npm test             # node:test, lib/**/*.test.ts (lenticular math and interlacer only, so far)
+npm run lenticular:pitch-test   # writes output/lenticular/pitch-test-*.tiff (1-bit, 1200 dpi)
+npm run lenticular:flip         # --effect flip (--a, --b, or a built-in A/B test), morph (--a, --b, 4 frames) or zoom (--a, 4 frames) → output/lenticular/*.tiff (RGB, 1200 dpi)
 ```
 
-**No test script exists.** Don't claim tests pass — verify by generating a poster and opening
-the result. `.claude/launch.json` is configured; prefer `preview_start` for the dev server.
+Tests cover only the lenticular math. For everything else, verify by generating a poster
+and opening the result. `.claude/launch.json` is configured; prefer `preview_start` for the dev server.
 
 ## Layout
 
@@ -46,6 +49,12 @@ different print-readiness rules — don't collapse them into one path.
   the usual cause of "generation succeeded but nothing appears".
 - Print-readiness checks are there to catch output that looks fine on screen and prints
   wrong (bleed, DPI, colour). Don't bypass a failing check to make a demo work.
-- Lenticular print output is designed but check `docs/superpowers/specs/` for what's actually
-  implemented before assuming it ships.
+- Lenticular output: the pitch math, the pitch-test page and a two-image flip interlacer
+  (`interlace.ts`, `sharp-adapter.ts`, CLI only) exist; project/app integration does not
+  yet. The spec in `docs/superpowers/specs/` says what is done. Never round pixels per lens there: the drift test in `pitch.test.ts` exists for that.
+- Scripts and tests run as plain `node` on `.ts` files (type stripping), so local imports
+  carry the `.ts` extension; `tsconfig.json` allows it.
+- The lenticular tilt bench is a static three.js page in `public/lenticular/` (served at
+  `/lenticular/index.html`), not a Next route. Its sets are JPEG previews; the print
+  files come from the `npm run lenticular:*` commands it shows.
 - Never push to `main` — branch per task, PR.
